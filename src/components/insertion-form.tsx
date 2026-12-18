@@ -453,11 +453,20 @@ export function InsertionForm() {
     }>
     const toHM = (t: string | null | undefined): string => (t ?? "").slice(0, 5)
     // Registro idêntico já foi tratado pela RPC; aqui só sobreposição parcial
+    // Só conta como conflito se a MESMA pessoa já está registrada em horário sobreposto.
+    // Funcionários diferentes podem trabalhar no mesmo cliente em horários distintos/sobrepostos.
+    const employeeSet = new Set(selectedEmployeeIds)
+    const freelancerSet = new Set(selectedFreelancerIds)
     const overlappingRecords = existingRecords.filter(
       (r) =>
         toHM(r.start_time) < endTime &&
         toHM(r.end_time) > startTime &&
-        !(toHM(r.start_time) === startTime && toHM(r.end_time) === endTime)
+        !(toHM(r.start_time) === startTime && toHM(r.end_time) === endTime) &&
+        (r.service_participants ?? []).some(
+          (p) =>
+            (p.profile_id && employeeSet.has(p.profile_id)) ||
+            (p.freelancer_id && freelancerSet.has(p.freelancer_id))
+        )
     )
 
     // Overlapping (non exact) slot: warn the user instead of saving.
