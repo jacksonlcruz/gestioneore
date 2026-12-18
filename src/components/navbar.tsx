@@ -137,7 +137,7 @@ export function Navbar() {
                   variant: pathname === link.href ? "secondary" : "ghost",
                   size: "sm",
                 }),
-                "min-h-[44px] rounded-lg px-4 text-sm font-medium transition-all duration-150",
+                "min-h-[44px] rounded-lg px-3 text-base font-medium transition-all duration-150 xl:px-4",
                 pathname === link.href && "shadow-sm"
               )}
             >
@@ -145,10 +145,10 @@ export function Navbar() {
             </Link>
           ))}
           {userName && (
-            <span className="mx-2 flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground rounded-md bg-muted/50">
+            <span className="mx-2 flex items-center gap-2 px-2.5 py-1.5 text-base text-muted-foreground rounded-md bg-muted/50">
               {userName}
               {userRole && (
-                <span className={`inline-flex h-4 items-center rounded-full px-1.5 text-[10px] font-semibold uppercase tracking-wide ${
+                <span className={`inline-flex h-5 items-center rounded-full px-2 text-xs font-semibold uppercase tracking-wide ${
                   userRole === "admin"
                     ? "bg-violet-500/20 text-violet-700 dark:text-violet-200"
                     : "bg-slate-500/20 text-slate-700 dark:text-slate-200"

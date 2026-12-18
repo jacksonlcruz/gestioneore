@@ -281,6 +281,7 @@ export function ReportGenerator() {
   const [clientLoaded, setClientLoaded] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [hideTimes, setHideTimes] = useState(false)
+  const [hideAmounts, setHideAmounts] = useState(false)
 
   // Editable client report state (local, no Supabase)
   const [editableClientDataMap, setEditableClientDataMap] = useState<Map<string, ClientReportRow[]> | null>(null)
@@ -686,6 +687,7 @@ export function ReportGenerator() {
           periodLabel: clientPeriodLabel,
           rows: displayClientDataMap.get(cid) ?? [],
           extraCosts: clientExtraCostsMap.get(cid) ?? [],
+          hourlyRate: Number(client.hourly_rate ?? 0),
         }
       })
       .filter((d): d is ClientReportData => d !== null)
@@ -708,6 +710,16 @@ export function ReportGenerator() {
     }
     return total
   }, [clientDataMap])
+
+  // Total service amount across all selected clients (hours × each client's hourly rate)
+  const totalAllClientsAmount = useMemo(() => {
+    let total = 0
+    for (const [cid, rows] of displayClientDataMap.entries()) {
+      const rate = Number(clients.find((c) => c.id === cid)?.hourly_rate ?? 0)
+      total += rows.reduce((sum, r) => sum + r.durationHours, 0) * rate
+    }
+    return total
+  }, [displayClientDataMap, clients])
 
   const selectedWorkersList = useMemo(
     () => workers.filter((w) => selectedWorkerIds.has(w.id)),
@@ -1149,7 +1161,8 @@ export function ReportGenerator() {
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 mt-2 md:pt-6 md:mt-0">
+                <div className="flex flex-col gap-3 mt-2 md:pt-6 md:mt-0">
+                <div className="flex items-center gap-2">
                   <input
                     type="checkbox"
                     id="hide-times"
@@ -1163,6 +1176,23 @@ export function ReportGenerator() {
                   >
                     Nascondi orari (mostra solo ore totali)
                   </Label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="hide-amounts"
+                    className="h-4 w-4 rounded border-input text-primary focus:ring-primary"
+                    checked={hideAmounts}
+                    onChange={(e) => setHideAmounts(e.target.checked)}
+                  />
+                  <Label
+                    className="text-sm cursor-pointer"
+                    htmlFor="hide-amounts"
+                  >
+                    Nascondi importi (mostra solo ore)
+                  </Label>
+                </div>
                 </div>
 
                 {clientPeriodType === "giornaliero" && (
@@ -1296,6 +1326,8 @@ export function ReportGenerator() {
                   if (!client) return null
                   const rows = displayClientDataMap.get(cid) ?? []
                   const total = rows.reduce((s, r) => s + r.durationHours, 0)
+                  const rate = Number(client.hourly_rate ?? 0)
+                  const eur = (v: number) => `${v.toFixed(2).replace(".", ",")} €`
 
                   const extraCosts = clientExtraCostsMap.get(cid) ?? []
                   const totalExtraCosts = extraCosts.reduce(
@@ -1398,6 +1430,12 @@ export function ReportGenerator() {
                           </div>
                           <p className="text-xs md:text-sm font-semibold text-right ml-9">
                             Totale: <span className="text-primary">{total.toFixed(2)} ore</span>
+                            {!hideAmounts && (
+                              <>
+                                {" · "}
+                                <span className="text-primary">{eur(total * rate)}</span>
+                              </>
+                            )}
                           </p>
                         </>
                       )}
@@ -1449,6 +1487,14 @@ export function ReportGenerator() {
                       <span className="text-primary">
                         {totalAllClients.toFixed(2)} ore
                       </span>
+                      {!hideAmounts && (
+                        <>
+                          {" · "}
+                          <span className="text-primary">
+                            {totalAllClientsAmount.toFixed(2).replace(".", ",")} €
+                          </span>
+                        </>
+                      )}
                     </p>
                     <p className="text-xs md:text-sm text-muted-foreground">
                       {clientsData.length} report generati
@@ -1472,6 +1518,7 @@ export function ReportGenerator() {
                           clientsData={clientsData}
                           periodLabel={clientPeriodLabel}
                           hideTimes={hideTimes}
+                          hideAmounts={hideAmounts}
                         />
                       }
                       fileName={generateReportFileName(

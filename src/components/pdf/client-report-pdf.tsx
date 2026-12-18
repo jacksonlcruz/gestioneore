@@ -26,6 +26,8 @@ export type ClientReportData = {
   periodLabel: string
   rows: ClientReportRow[]
   extraCosts: ExtraCostRow[]
+  // Client hourly rate (€/h). Row amount = durationHours (man-hours) × hourlyRate.
+  hourlyRate: number
 }
 
 export type ClientDayGroup = {
@@ -54,6 +56,7 @@ type ClientReportPDFProps = {
   clientsData: ClientReportData[]
   periodLabel: string
   hideTimes?: boolean
+  hideAmounts?: boolean
 }
 
 const styles = StyleSheet.create({
@@ -174,14 +177,20 @@ function formatEuro(value: number): string {
 function ClientPage({
   data,
   hideTimes,
+  hideAmounts,
 }: {
   data: ClientReportData
   hideTimes: boolean
+  hideAmounts: boolean
 }) {
+  const w = { date: "12%", participants: "30%", time: "22%", note: "36%" }
+  const labelWidth = `${parseFloat(w.date) + parseFloat(w.participants)}%`
+  const rate = data.hourlyRate || 0
   const totalHours = data.rows.reduce(
     (sum, row) => sum + row.durationHours,
     0
   )
+  const totalServiceAmount = totalHours * rate
   const totalExtraCosts = data.extraCosts.reduce(
     (sum, cost) => sum + cost.amount,
     0
@@ -204,39 +213,39 @@ function ClientPage({
           {data.rows.length > 0 && (
             <>
               <View style={styles.tableHeader}>
-                <Text style={styles.colDate}>Data</Text>
-                <Text style={styles.colParticipants}>Partecipanti</Text>
-                <Text style={styles.colTime}>
+                <Text style={{ width: w.date }}>Data</Text>
+                <Text style={{ width: w.participants }}>Partecipanti</Text>
+                <Text style={{ width: w.time }}>
                   {hideTimes ? "Durata (ore)" : "Orario / Durata"}
                 </Text>
-                <Text style={styles.colNote}>Note / Ubicazione</Text>
+                <Text style={{ width: w.note }}>Note / Ubicazione</Text>
               </View>
 
               {groupRowsByDate(data.rows).map((group) => (
                 <View key={`day-${group.date}`} wrap={false}>
                   {group.items.map(({ row, index }, i) => (
                     <View key={`row-${index}`} style={styles.tableRow}>
-                      <Text style={styles.colDate}>{i === 0 ? row.date : ""}</Text>
-                      <Text style={styles.colParticipants}>
+                      <Text style={{ width: w.date }}>{i === 0 ? row.date : ""}</Text>
+                      <Text style={{ width: w.participants }}>
                         {row.participants.join(", ")}
                       </Text>
-                      <Text style={styles.colTime}>
+                      <Text style={{ width: w.time }}>
                         {hideTimes
                           ? row.durationHours.toFixed(2)
                           : `${row.startTime} - ${row.endTime} (${row.durationHours.toFixed(2)} ore)`}
                       </Text>
-                      <Text style={styles.colNote}>{row.observation || "-"}</Text>
+                      <Text style={{ width: w.note }}>{row.observation || "-"}</Text>
                     </View>
                   ))}
                   {group.items.length > 1 && (
                     <View style={styles.subtotalRow}>
-                      <Text style={{ width: "42%", textAlign: "right", paddingRight: 8 }}>
+                      <Text style={{ width: labelWidth, textAlign: "right", paddingRight: 8 }}>
                         Subtotale {group.date}
                       </Text>
-                      <Text style={styles.colTime}>
+                      <Text style={{ width: w.time }}>
                         {group.totalHours.toFixed(2)} ore
                       </Text>
-                      <Text style={styles.colNote}></Text>
+                      <Text style={{ width: w.note }}></Text>
                     </View>
                   )}
                 </View>
@@ -245,6 +254,11 @@ function ClientPage({
               <Text style={styles.footer}>
                 Totale Ore Servizio nel Periodo: {formatDuration(totalHours)}
               </Text>
+              {!hideAmounts && (
+                <Text style={[styles.footer, { marginTop: 6 }]}>
+                  Totale Importo Servizio: {formatEuro(totalServiceAmount)}
+                </Text>
+              )}
             </>
           )}
 
@@ -272,6 +286,11 @@ function ClientPage({
               <Text style={styles.footer}>
                 Totale Costi Extra: {formatEuro(totalExtraCosts)}
               </Text>
+              {!hideAmounts && data.rows.length > 0 && (
+                <Text style={[styles.footer, { marginTop: 6 }]}>
+                  Totale Complessivo: {formatEuro(totalServiceAmount + totalExtraCosts)}
+                </Text>
+              )}
             </>
           )}
         </>
@@ -284,11 +303,17 @@ export function ClientReportPDF({
   clientsData,
   periodLabel,
   hideTimes = false,
+  hideAmounts = false,
 }: ClientReportPDFProps) {
   return (
     <Document>
       {clientsData.map((data, index) => (
-        <ClientPage key={index} data={data} hideTimes={hideTimes} />
+        <ClientPage
+          key={index}
+          data={data}
+          hideTimes={hideTimes}
+          hideAmounts={hideAmounts}
+        />
       ))}
     </Document>
   )
