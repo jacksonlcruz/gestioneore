@@ -1,6 +1,6 @@
 ﻿"use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import { PDFDownloadLink } from "@react-pdf/renderer"
 import { Building2, Check, Download, Pencil, RotateCcw, User, X } from "lucide-react"
 
@@ -52,6 +52,7 @@ import {
   type ClientReportRow,
   type ExtraCostRow,
   type ClientReportData,
+  groupRowsByDate,
 } from "@/components/pdf/client-report-pdf"
 import { toast } from "@/components/ui/toast"
 import {
@@ -1333,49 +1334,64 @@ export function ReportGenerator() {
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
-                                {rows.map((row, i) => (
-                                  <TableRow key={i} className={i % 2 === 1 ? "bg-muted/20" : ""}>
-                                    <TableCell className="text-xs md:text-sm whitespace-nowrap">{row.date}</TableCell>
-                                    <TableCell>
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {row.participants.map((p, j) => (
-                                          <Badge key={j} variant="secondary" className="rounded-lg text-xs md:text-sm font-normal">
-                                            {p}
-                                          </Badge>
-                                        ))}
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="text-xs md:text-sm whitespace-nowrap">
-                                      {hideTimes ? (
-                                        <span className="font-medium">
-                                          {row.durationHours.toFixed(2)} ore
-                                        </span>
-                                      ) : (
-                                        <>
-                                          {row.startTime} - {row.endTime} (
-                                          <span className="font-medium">
-                                            {row.durationHours.toFixed(2)} ore
-                                          </span>)
-                                        </>
-                                      )}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell text-xs md:text-sm max-w-[150px] truncate cursor-help" title={row.observation || undefined}>
-                                      {row.observation || <span className="text-muted-foreground">—</span>}
-                                    </TableCell>
-                                    {isAdmin && (
-                                      <TableCell className="text-right">
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          onClick={() => openEditDialog(cid, i)}
-                                          aria-label="Modifica per PDF"
-                                          className="rounded-lg"
-                                        >
-                                          <Pencil className="h-3.5 w-3.5" />
-                                        </Button>
-                                      </TableCell>
+                                {groupRowsByDate(rows).map((group, gi) => (
+                                  <Fragment key={`${group.date}-${gi}`}>
+                                    {group.items.map(({ row, index: i }, ri) => (
+                                      <TableRow key={i} className={gi % 2 === 1 ? "bg-muted/20" : ""}>
+                                        <TableCell className="text-xs md:text-sm whitespace-nowrap">{ri === 0 ? row.date : ""}</TableCell>
+                                        <TableCell>
+                                          <div className="flex flex-wrap gap-1.5">
+                                            {row.participants.map((p, j) => (
+                                              <Badge key={j} variant="secondary" className="rounded-lg text-xs md:text-sm font-normal">
+                                                {p}
+                                              </Badge>
+                                            ))}
+                                          </div>
+                                        </TableCell>
+                                        <TableCell className="text-xs md:text-sm whitespace-nowrap">
+                                          {hideTimes ? (
+                                            <span className="font-medium">
+                                              {row.durationHours.toFixed(2)} ore
+                                            </span>
+                                          ) : (
+                                            <>
+                                              {row.startTime} - {row.endTime} (
+                                              <span className="font-medium">
+                                                {row.durationHours.toFixed(2)} ore
+                                              </span>)
+                                            </>
+                                          )}
+                                        </TableCell>
+                                        <TableCell className="hidden md:table-cell text-xs md:text-sm max-w-[150px] truncate cursor-help" title={row.observation || undefined}>
+                                          {row.observation || <span className="text-muted-foreground">—</span>}
+                                        </TableCell>
+                                        {isAdmin && (
+                                          <TableCell className="text-right">
+                                            <Button
+                                              variant="ghost"
+                                              size="icon"
+                                              onClick={() => openEditDialog(cid, i)}
+                                              aria-label="Modifica per PDF"
+                                              className="rounded-lg"
+                                            >
+                                              <Pencil className="h-3.5 w-3.5" />
+                                            </Button>
+                                          </TableCell>
+                                        )}
+                                      </TableRow>
+                                    ))}
+                                    {group.items.length > 1 && (
+                                      <TableRow className="bg-muted/40 hover:bg-muted/40">
+                                        <TableCell colSpan={2} className="text-right text-xs md:text-sm font-semibold text-muted-foreground">
+                                          Subtotale {group.date}
+                                        </TableCell>
+                                        <TableCell className="text-xs md:text-sm font-semibold whitespace-nowrap">
+                                          {group.totalHours.toFixed(2)} ore
+                                        </TableCell>
+                                        <TableCell colSpan={isAdmin ? 2 : 1} />
+                                      </TableRow>
                                     )}
-                                  </TableRow>
+                                  </Fragment>
                                 ))}
                               </TableBody>
                             </Table>

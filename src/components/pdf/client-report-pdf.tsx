@@ -28,6 +28,28 @@ export type ClientReportData = {
   extraCosts: ExtraCostRow[]
 }
 
+export type ClientDayGroup = {
+  date: string
+  items: Array<{ row: ClientReportRow; index: number }>
+  totalHours: number
+}
+
+// Groups consecutive rows sharing the same date (rows arrive sorted by date).
+// `index` is the row's position in the original array (needed for editing).
+export function groupRowsByDate(rows: ClientReportRow[]): ClientDayGroup[] {
+  const groups: ClientDayGroup[] = []
+  rows.forEach((row, index) => {
+    const last = groups[groups.length - 1]
+    if (last && last.date === row.date) {
+      last.items.push({ row, index })
+      last.totalHours += row.durationHours
+    } else {
+      groups.push({ date: row.date, items: [{ row, index }], totalHours: row.durationHours })
+    }
+  })
+  return groups
+}
+
 type ClientReportPDFProps = {
   clientsData: ClientReportData[]
   periodLabel: string
@@ -73,6 +95,15 @@ const styles = StyleSheet.create({
     borderBottomColor: "#ccc",
     paddingVertical: 4,
     fontSize: 9,
+  },
+  subtotalRow: {
+    flexDirection: "row",
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#ccc",
+    paddingVertical: 3,
+    fontSize: 9,
+    fontWeight: "bold",
+    backgroundColor: "#f3f4f6",
   },
   colDate: { width: "12%" },
   colParticipants: { width: "30%" },
@@ -181,18 +212,33 @@ function ClientPage({
                 <Text style={styles.colNote}>Note / Ubicazione</Text>
               </View>
 
-              {data.rows.map((row, index) => (
-                <View key={`row-${index}`} style={styles.tableRow}>
-                  <Text style={styles.colDate}>{row.date}</Text>
-                  <Text style={styles.colParticipants}>
-                    {row.participants.join(", ")}
-                  </Text>
-                  <Text style={styles.colTime}>
-                    {hideTimes
-                      ? row.durationHours.toFixed(2)
-                      : `${row.startTime} - ${row.endTime} (${row.durationHours.toFixed(2)} ore)`}
-                  </Text>
-                  <Text style={styles.colNote}>{row.observation || "-"}</Text>
+              {groupRowsByDate(data.rows).map((group) => (
+                <View key={`day-${group.date}`} wrap={false}>
+                  {group.items.map(({ row, index }, i) => (
+                    <View key={`row-${index}`} style={styles.tableRow}>
+                      <Text style={styles.colDate}>{i === 0 ? row.date : ""}</Text>
+                      <Text style={styles.colParticipants}>
+                        {row.participants.join(", ")}
+                      </Text>
+                      <Text style={styles.colTime}>
+                        {hideTimes
+                          ? row.durationHours.toFixed(2)
+                          : `${row.startTime} - ${row.endTime} (${row.durationHours.toFixed(2)} ore)`}
+                      </Text>
+                      <Text style={styles.colNote}>{row.observation || "-"}</Text>
+                    </View>
+                  ))}
+                  {group.items.length > 1 && (
+                    <View style={styles.subtotalRow}>
+                      <Text style={{ width: "42%", textAlign: "right", paddingRight: 8 }}>
+                        Subtotale {group.date}
+                      </Text>
+                      <Text style={styles.colTime}>
+                        {group.totalHours.toFixed(2)} ore
+                      </Text>
+                      <Text style={styles.colNote}></Text>
+                    </View>
+                  )}
                 </View>
               ))}
 
